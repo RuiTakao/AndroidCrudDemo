@@ -1,0 +1,58 @@
+sequenceDiagram
+    title 決済結果不明からの復旧フロー
+
+    actor U as ユーザー
+    participant T as 券売機
+    participant S as 座席管理サーバー
+    participant P as 決済端末
+    actor A as 係員
+
+    Note over T: エラーフラグON
+    Note over T: 処理不明フラグON
+
+    U->>T: 新規購入操作
+    T-->>U: 操作拒否
+
+    A->>T: 決済状況確認操作
+    T->>P: 取引結果照会
+
+    alt 決済成功を確認
+        P-->>T: 決済成功
+        T->>S: 座席購入確定要求
+
+        alt 座席購入確定成功
+            S-->>T: 購入確定成功
+            T->>T: 決済完了
+            T->>T: 売上金額・件数を加算
+            T-->>U: チケット発行
+            T->>T: 処理不明フラグOFF
+            T->>T: エラーフラグOFF
+            T->>T: 新規取引を許可
+
+        else 座席購入確定失敗
+            S-->>T: 購入確定失敗
+            T->>T: 処理不明フラグOFF
+            T->>T: 決済失敗
+
+            Note over T: エラーフラグを維持
+            Note over T: 新規取引禁止を維持
+            Note over T,A: 返金などの対応が必要
+        end
+
+    else 決済失敗を確認
+        P-->>T: 決済失敗
+        T->>S: 座席解放要求
+        S-->>T: 座席解放成功
+        T->>T: 決済失敗
+        T->>T: 処理不明フラグOFF
+        T->>T: エラーフラグOFF
+        T->>T: 新規取引を許可
+
+    else 照会失敗
+        P--xT: 取引結果取得不可
+        T-->>A: 確認失敗
+
+        Note over T: 処理不明フラグを維持
+        Note over T: エラーフラグを維持
+        Note over T: 新規取引禁止を維持
+    end
